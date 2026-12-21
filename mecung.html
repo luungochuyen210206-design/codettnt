@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BFS Maze Solver | Tìm kiếm mù</title>
+    <style>
+        :root {
+            --bg: #0b1220;
+            --panel: #111c2e;
+            --panel2: #16243a;
+            --line: #263750;
+            --text: #e8f0fb;
+            --muted: #91a5bf;
+            --accent: #4f9cf9;
+            --green: #36d399;
+            --red: #fb7185;
+            --yellow: #fbbf24;
+            --purple: #a78bfa
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(ellipse at top, #172b49 0, #0b1220 55%);
+            font-family: Inter, Segoe UI, Arial, sans-serif;
+            color: var(--text);
+            min-height: 100vh
+        }
+
+        header {
+            padding: 32px 20px 20px;
+            text-align: center
+        }
+
+        header .tag {
+            display: inline-block;
+            border: 1px solid #31547e;
+            background: #142b49;
+            color: #8fc5ff;
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            letter-spacing: 1px;
+            font-weight: 700
+        }
+
+        h1 {
+            margin: 14px 0 8px;
+            font-size: clamp(25px, 4vw, 38px);
+            letter-spacing: .2px
+        }
+
+        header p {
+            color: var(--muted);
+            margin: 0
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 16px 20px 40px;
+            display: grid;
+            grid-template-columns: 340px minmax(0, 1fr);
+            gap: 20px
+        }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(20, 33, 53, .98), rgba(15, 25, 41, .98));
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 14px 36px #0003
+        }
+
+        .panel h2 {
+            font-size: 17px;
+            margin: 0 0 16px
+        }
+
+        .section {
+            padding-bottom: 18px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--line)
+        }
+
+        .section:last-child {
+            border: 0;
+            margin: 0;
+            padding: 0
+        }
+
+        label {
+            font-size: 12px;
+            color: var(--muted);
+            display: block;
+            margin: 0 0 7px;
+            font-weight: 600
+        }
+
+        input,
+        select {
+            width: 100%;
+            background: #0b1525;
+            color: var(--text);
+            border: 1px solid #30445f;
+            border-radius: 9px;
+            padding: 10px 11px;
+            font-size: 14px;
+            outline: none
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px #4f9cf922
+        }
+
+        .two {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px
+        }
+
+        .coord {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px
+        }
+
+        button {
+            border: 0;
+            border-radius: 10px;
+            padding: 11px 13px;
+            font-weight: 700;
+            color: #081421;
+            cursor: pointer;
+            transition: .18s;
+            background: var(--accent)
+        }
+
+        button:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px)
+        }
+
+        button.secondary {
+            background: #263b58;
+            color: #d8e7fa
+        }
+
+        button.success {
+            background: var(--green)
+        }
+
+        button.warn {
+            background: var(--yellow)
+        }
+
+        button.danger {
+            background: #f87171
+        }
+
+        .btnrow {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+            margin-top: 10px
+        }
+
+        .btnrow.single {
+            grid-template-columns: 1fr
+        }
+
+        .smallnote {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.55;
+            margin: 10px 0 0
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px
+        }
+
+        .stat {
+            background: #0c1727;
+            border: 1px solid var(--line);
+            padding: 13px;
+            border-radius: 12px
+        }
+
+        .stat .num {
+            font-size: 24px;
+            font-weight: 800;
+            margin-top: 5px
+        }
+
+        .stat .name {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .6px
+        }
+
+        .boardwrap {
+            overflow: auto;
+            background: #0b1525;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 16px;
+            min-height: 350px
+        }
+
+        .grid {
+            display: grid;
+            gap: 4px;
+            width: max-content;
+            margin: auto
+        }
+
+        .cell {
+            width: clamp(24px, 3.1vw, 38px);
+            height: clamp(24px, 3.1vw, 38px);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(10px, 1.2vw, 13px);
+            font-weight: 800;
+            user-select: none
+        }
+
+        .wall {
+            background: #26364b;
+            border: 1px solid #364b64
+        }
+
+        .empty {
+            background: #122239;
+            border: 1px solid #213852
+        }
+
+        .visited {
+            background: #1b4771;
+            border: 1px solid #28659d
+        }
+
+        .path {
+            background: #24b987;
+            color: #06261c;
+            border: 1px solid #4de0ad;
+            box-shadow: 0 0 10px #27c28b55
+        }
+
+        .start {
+            background: #2563eb;
+            color: white;
+            border: 1px solid #60a5fa
+        }
+
+        .goal {
+            background: #e45a72;
+            color: white;
+            border: 1px solid #ff93a7
+        }
+
+        .both {
+            background: linear-gradient(135deg, #2563eb 50%, #e45a72 50%);
+            color: white
+        }
+
+        .legend {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 13px 0;
+            color: var(--muted);
+            font-size: 12px
+        }
+
+        .legend span {
+            display: flex;
+            align-items: center;
+            gap: 6px
+        }
+
+        .swatch {
+            width: 13px;
+            height: 13px;
+            border-radius: 4px
+        }
+
+        .status {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: #0b1728;
+            border: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 14px
+        }
+
+        .matrixbox {
+            margin-top: 18px
+        }
+
+        .matrixbox h3 {
+            font-size: 14px;
+            margin: 0 0 10px
+        }
+
+        .matrix {
+            border-collapse: separate;
+            border-spacing: 3px;
+            margin: auto
+        }
+
+        .matrix td {
+            padding: 0
+        }
+
+        .matrix input {
+            width: 34px;
+            height: 31px;
+            padding: 0;
+            text-align: center;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 700
+        }
+
+        .matrix input.wallinput {
+            background: #25364a
+        }
+
+        .matrix input.openinput {
+            background: #122239
+        }
+
+        .foot {
+            color: #637993;
+            text-align: center;
+            font-size: 12px;
+            padding: 8px 20px 28px
+        }
+
+        @media(max-width:900px) {
+            .container {
+                grid-template-columns: 1fr
+            }
+
+            .stats {
+                grid-template-columns: repeat(3, 1fr)
+            }
+        }
+
+        @media(max-width:480px) {
+            .container {
+                padding: 12px
+            }
+
+            .panel {
+                padding: 15px
+            }
+
+            .stats {
+                gap: 6px
+            }
+
+            .stat {
+                padding: 9px
+            }
+
+            .stat .num {
+                font-size: 20px
+            }
+
+            .boardwrap {
+                padding: 9px
+            }
+
+            .cell {
+                width: 24px;
+                height: 24px
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="tag">BÀI TOÁN TÌM KIẾM MÙ · BFS</div>
+        <h1>Trình mô phỏng tìm đường trong mê cung</h1>
+        <p>Nhập ma trận · Quan sát quá trình duyệt · Truy vết đường đi ngắn nhất</p>
+    </header>
+    <div class="container">
+        <aside class="panel">
+            <h2>⚙️ Thiết lập mê cung</h2>
+            <div class="section">
+                <div class="two">
+                    <div><label>Số hàng</label><input id="rows" type="number" min="3" max="25" value="10"></div>
+                    <div><label>Số cột</label><input id="cols" type="number" min="3" max="30" value="15"></div>
+                </div>
+                <div class="btnrow"><button onclick="resizeMaze()">Tạo ma trận</button><button class="secondary"
+                        onclick="randomMaze()">Mê cung ngẫu nhiên</button></div>
+                <p class="smallnote">Ma trận: <b>0 = ô trống</b>, <b>1 = tường</b>. Nhập số trực tiếp bên dưới hoặc nhấn
+                    vào ô trên mê cung để đổi trạng thái.</p>
+            </div>
+            <div class="section">
+                <label>Điểm bắt đầu (S) — hàng, cột</label>
+                <div class="coord"><input id="sr" type="number" min="0" value="1"><input id="sc" type="number" min="0"
+                        value="1"></div>
+                <label style="margin-top:12px">Điểm đích (G) — hàng, cột</label>
+                <div class="coord"><input id="gr" type="number" min="0" value="8"><input id="gc" type="number" min="0"
+                        value="13"></div>
+                <p class="smallnote">Tọa độ bắt đầu từ 0. Ví dụ (1,1) là hàng 2, cột 2 nếu tính theo cách thông thường
+                    bắt đầu từ 1.</p>
+                <div class="btnrow"><button class="success" onclick="solve()">▶ Giải bằng BFS</button><button
+                        class="secondary" onclick="clearResult()">↺ Xóa kết quả</button></div>
+            </div>
+            <div class="section">
+                <h2>📝 Nhập ma trận</h2>
+                <div id="matrixEditor" class="matrixbox"></div>
+                <div class="btnrow single"><button class="warn" onclick="applyMatrix()">Áp dụng ma trận</button></div>
+                <p class="smallnote">Sửa giá trị trong bảng rồi bấm “Áp dụng ma trận”. Những giá trị khác 0/1 sẽ được
+                    quy về 0.</p>
+            </div>
+        </aside>
+        <main class="panel">
+            <div class="stats">
+                <div class="stat">
+                    <div class="name">Độ dài đường đi</div>
+                    <div class="num" id="distance">—</div>
+                </div>
+                <div class="stat">
+                    <div class="name">Số ô đã duyệt</div>
+                    <div class="num" id="visitedCount">—</div>
+                </div>
+                <div class="stat">
+                    <div class="name">Trạng thái</div>
+                    <div class="num" id="state" style="font-size:17px">Chưa chạy</div>
+                </div>
+            </div>
+            <div class="boardwrap">
+                <div id="mazeGrid" class="grid"></div>
+            </div>
+            <div class="legend">
+                <span><i class="swatch start"></i>Start (S)</span><span><i class="swatch goal"></i>Goal
+                    (G)</span><span><i class="swatch wall"></i>Tường (1)</span><span><i class="swatch empty"></i>Trống
+                    (0)</span><span><i class="swatch visited"></i>Đã duyệt</span><span><i class="swatch path"></i>Đường
+                    đi</span>
+            </div>
+            <div class="status" id="message">Hãy nhập ma trận hoặc tạo mê cung ngẫu nhiên, sau đó nhấn “Giải bằng BFS”.
+            </div>
+        </main>
+    </div>
+    <div class="foot">Minh họa thuật toán BFS — tìm đường ngắn nhất trong mê cung khi mỗi bước di chuyển có chi phí bằng
+        nhau.</div>
+    <script>
+        let R = 10;
+        let C = 15;
+        let maze = [];
+        let result = null;
+        let visitedSet = new Set();
+        let pathSet = new Set();
+
+        function key(r, c) {
+            return `${r},${c}`;
+        }
+
+        function clampInt(value, min, max) {
+            const num = Math.floor(value) || min;
+            return Math.max(min, Math.min(max, num));
+        }
+
+        function msg(text) {
+            document.getElementById('message').textContent = text;
+        }
+
+        function getStart() {
+            const sr = clampInt(+document.getElementById('sr').value, 0, R - 1);
+            const sc = clampInt(+document.getElementById('sc').value, 0, C - 1);
+            return [sr, sc];
+        }
+
+        function getGoal() {
+            const gr = clampInt(+document.getElementById('gr').value, 0, R - 1);
+            const gc = clampInt(+document.getElementById('gc').value, 0, C - 1);
+            return [gr, gc];
+        }
+
+        function setCoordsDefault() {
+            document.getElementById('sr').value = 1;
+            document.getElementById('sc').value = 1;
+            document.getElementById('gr').value = R - 2;
+            document.getElementById('gc').value = C - 2;
+        }
+
+        function initMaze(rows, cols, isWall = true) {
+            R = rows;
+            C = cols;
+            maze = Array.from({length: R}, () => Array(C).fill(isWall ? 1 : 0));
+            result = null;
+            visitedSet.clear();
+            pathSet.clear();
+            render();
+            renderEditor();
+        }
+
+        function resizeMaze() {
+            const r = clampInt(+document.getElementById('rows').value, 3, 25);
+            const c = clampInt(+document.getElementById('cols').value, 3, 30);
+
+            document.getElementById('rows').value = r;
+            document.getElementById('cols').value = c;
+
+            initMaze(r, c, true);
+            setCoordsDefault();
+            msg('Đã tạo ma trận mới. Nhập 0/1 hoặc tạo mê cung ngẫu nhiên.');
+        }
+
+        function randomMaze() {
+            maze = Array.from({length: R}, (_, r) =>
+                Array.from({length: C}, (_, c) => {
+                    const isBorder = (r === 0 || c === 0 || r === R - 1 || c === C - 1);
+                    return (isBorder || Math.random() < 0.25) ? 1 : 0;
+                })
+            );
+
+            const [sr, sc] = getStart();
+            const [gr, gc] = getGoal();
+            maze[sr][sc] = 0;
+            maze[gr][gc] = 0;
+
+            clearResult(false);
+            render();
+            renderEditor();
+            msg('Đã tạo mê cung ngẫu nhiên (tỉ lệ tường khoảng 25%). Có thể sửa ô trực tiếp.');
+        }
+
+        function clearResult(updateMessage = true) {
+            result = null;
+            visitedSet.clear();
+            pathSet.clear();
+
+            document.getElementById('distance').textContent = '—';
+            document.getElementById('visitedCount').textContent = '—';
+            document.getElementById('state').textContent = 'Chưa chạy';
+
+            if (updateMessage) {
+                msg('Đã xóa kết quả tìm kiếm.');
+            }
+        }
+
+        function render() {
+            const grid = document.getElementById('mazeGrid');
+            grid.style.gridTemplateColumns = `repeat(${C}, auto)`;
+            grid.innerHTML = '';
+
+            const s = getStart();
+            const g = getGoal();
+            const startKey = key(...s);
+            const goalKey = key(...g);
+
+            for (let r = 0; r < R; r++) {
+                for (let c = 0; c < C; c++) {
+                    const cell = document.createElement('div');
+                    const k = key(r, c);
+                    const isWall = maze[r][c] === 1;
+
+                    cell.className = 'cell ' + (isWall ? 'wall' : 'empty');
+                    cell.title = `(${r}, ${c}) — ${isWall ? 'Tường (1)' : 'Ô trống (0)'}`;
+
+                    if (k === startKey && k === goalKey) {
+                        cell.className = 'cell both';
+                        cell.textContent = 'S/G';
+                    } else if (k === startKey) {
+                        cell.className = 'cell start';
+                        cell.textContent = 'S';
+                    } else if (k === goalKey) {
+                        cell.className = 'cell goal';
+                        cell.textContent = 'G';
+                    } else if (pathSet.has(k)) {
+                        cell.className = 'cell path';
+                        cell.textContent = '•';
+                    } else if (visitedSet.has(k)) {
+                        cell.className = 'cell visited';
+                        cell.textContent = '·';
+                    }
+
+                    cell.onclick = function () {
+                        if (k === startKey || k === goalKey) return;
+                        maze[r][c] = maze[r][c] ? 0 : 1;
+                        clearResult(false);
+                        render();
+                        renderEditor();
+                    };
+
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function renderEditor() {
+            const box = document.getElementById('matrixEditor');
+            box.innerHTML = '';
+
+            const table = document.createElement('table');
+            table.className = 'matrix';
+
+            for (let r = 0; r < R; r++) {
+                const tr = document.createElement('tr');
+                for (let c = 0; c < C; c++) {
+                    const td = document.createElement('td');
+                    const inp = document.createElement('input');
+
+                    inp.type = 'number';
+                    inp.min = 0;
+                    inp.max = 1;
+                    inp.value = maze[r][c];
+                    inp.className = maze[r][c] ? 'wallinput' : 'openinput';
+                    inp.dataset.r = r;
+                    inp.dataset.c = c;
+                    inp.title = `Hàng ${r}, cột ${c}`;
+
+                    inp.oninput = function () {
+                        inp.className = inp.value === '1' ? 'wallinput' : 'openinput';
+                    };
+
+                    td.appendChild(inp);
+                    tr.appendChild(td);
+                }
+                table.appendChild(tr);
+            }
+
+            box.appendChild(table);
+        }
+
+        function applyMatrixSilent() {
+            const inputs = document.querySelectorAll('#matrixEditor input');
+            inputs.forEach((inp) => {
+                const r = +inp.dataset.r;
+                const c = +inp.dataset.c;
+                maze[r][c] = inp.value === '1' ? 1 : 0;
+            });
+
+            const [sr, sc] = getStart();
+            const [gr, gc] = getGoal();
+            maze[sr][sc] = 0;
+            maze[gr][gc] = 0;
+        }
+
+        function applyMatrix() {
+            applyMatrixSilent();
+            clearResult(false);
+            render();
+            renderEditor();
+            msg('Đã áp dụng ma trận. S và G được tự động đặt thành ô trống.');
+        }
+
+        function solve() {
+            applyMatrixSilent();
+
+            const s = getStart();
+            const g = getGoal();
+            const startKey = key(...s);
+            const goalKey = key(...g);
+
+            if (startKey === goalKey) {
+                msg('Start và Goal đang ở cùng vị trí.');
+                return;
+            }
+
+            const queue = [s];
+            let head = 0;
+            const visited = new Set([startKey]);
+            const parent = new Map();
+            const dirs = [
+                [-1, 0], 
+                [1, 0],  
+                [0, -1], 
+                [0, 1]   
+            ];
+
+            while (head < queue.length) {
+                const cur = queue[head++];
+                const curKey = key(...cur);
+
+                if (curKey === goalKey) {
+                    break;
+                }
+
+                for (const [dr, dc] of dirs) {
+                    const nr = cur[0] + dr;
+                    const nc = cur[1] + dc;
+                    const nextKey = key(nr, nc);
+
+                    const inBounds = nr >= 0 && nr < R && nc >= 0 && nc < C;
+                    if (inBounds && maze[nr][nc] === 0 && !visited.has(nextKey)) {
+                        visited.add(nextKey);
+                        parent.set(nextKey, curKey);
+                        queue.push([nr, nc]);
+                    }
+                }
+            }
+
+            visitedSet = visited;
+
+            if (!visited.has(goalKey)) {
+                document.getElementById('distance').textContent = 'Không có';
+                document.getElementById('visitedCount').textContent = visited.size;
+                document.getElementById('state').textContent = 'Thất bại';
+                render();
+                msg('Không tìm thấy đường đi tới Goal với ma trận hiện tại.');
+                return;
+            }
+
+            const path = [];
+            let curKey = goalKey;
+            while (curKey !== startKey) {
+                path.push(curKey);
+                curKey = parent.get(curKey);
+            }
+            path.push(startKey);
+            path.reverse();
+
+            pathSet = new Set(path);
+
+            document.getElementById('distance').textContent = path.length - 1;
+            document.getElementById('visitedCount').textContent = visited.size;
+            document.getElementById('state').textContent = 'Đã tìm thấy';
+            render();
+
+            const formattedPath = path.map((k) => `(${k.replace(',', ', ')})`).join(' → ');
+            msg(`Tìm thấy đường đi ngắn nhất! Tổng ${path.length - 1} bước. Các ô trên đường đi: ${formattedPath}`);
+        }
+
+          function onCoordChange() {
+            const [sr, sc] = getStart();
+            const [gr, gc] = getGoal();
+            maze[sr][sc] = 0;
+            maze[gr][gc] = 0;
+            clearResult(false);
+            render();
+            renderEditor();
+        }
+
+        document.querySelectorAll('#sr, #sc, #gr, #gc').forEach((input) => {
+            input.addEventListener('change', onCoordChange);
+        });
+
+        initMaze(10, 15, true);
+        setCoordsDefault();
+        randomMaze();
+
+    </script>
+</body>
+
+</html>
