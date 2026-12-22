@@ -352,6 +352,48 @@
             padding: 8px 20px 28px
         }
 
+
+        .tree-panel {
+            margin-top: 18px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #0b1525;
+        }
+        .tree-panel h2 { margin: 0 0 8px; font-size: 17px; }
+        .tree-description {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.5;
+            margin-bottom: 12px;
+        }
+        .tree-wrap {
+            overflow: auto;
+            min-height: 130px;
+            max-height: 520px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #081321;
+            padding: 12px;
+        }
+        #bfsTree {
+            display: block;
+            min-width: 100%;
+        }
+        .tree-edge { stroke: #55718f; stroke-width: 1.5; }
+        .tree-node { fill: #173451; stroke: #60a5fa; stroke-width: 1.5; }
+        .tree-node.goal-node { fill: #7f263d; stroke: #fb7185; }
+        .tree-node.path-node { fill: #12684f; stroke: #4ade80; stroke-width: 2.5; }
+        .tree-node-text {
+            fill: #e8f2ff;
+            font-size: 10px;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            pointer-events: none;
+        }
+        .tree-level-label { fill: #91a8c2; font-size: 11px; }
+        .tree-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 35px 10px; }
+
         @media(max-width:900px) {
             .container {
                 grid-template-columns: 1fr
@@ -460,6 +502,17 @@
             </div>
             <div class="status" id="message">Hãy nhập ma trận hoặc tạo mê cung ngẫu nhiên, sau đó nhấn “Giải bằng BFS”.
             </div>
+            <section class="tree-panel">
+                <h2>🌳 Sơ đồ duyệt cây BFS</h2>
+                <div class="tree-description">
+                    Mỗi nút là một ô (hàng, cột) được BFS phát hiện. Các nhánh thể hiện quan hệ cha – con;
+                    các tầng tương ứng với khoảng cách tính từ điểm bắt đầu S. Nút màu xanh lá thuộc đường đi tìm được.
+                </div>
+                <div class="tree-wrap" id="treeWrap">
+                    <div class="tree-empty" id="treeEmpty">Sơ đồ cây sẽ xuất hiện sau khi bạn nhấn “Giải bằng BFS”.</div>
+                    <svg id="bfsTree" xmlns="http://www.w3.org/2000/svg" style="display:none"></svg>
+                </div>
+            </section>
         </main>
     </div>
     <div class="foot">Minh họa thuật toán BFS — tìm đường ngắn nhất trong mê cung khi mỗi bước di chuyển có chi phí bằng
@@ -471,6 +524,7 @@
         let result = null;
         let visitedSet = new Set();
         let pathSet = new Set();
+        let bfsTreeData = null;
 
         function key(r, c) {
             return `${r},${c}`;
@@ -550,6 +604,14 @@
             result = null;
             visitedSet.clear();
             pathSet.clear();
+            bfsTreeData = null;
+            const treeSvg = document.getElementById('bfsTree');
+            const treeEmpty = document.getElementById('treeEmpty');
+            if (treeSvg) { treeSvg.innerHTML = ''; treeSvg.style.display = 'none'; }
+            if (treeEmpty) {
+                treeEmpty.style.display = 'block';
+                treeEmpty.textContent = 'Sơ đồ cây sẽ xuất hiện sau khi bạn nhấn “Giải bằng BFS”.';
+            }
 
             document.getElementById('distance').textContent = '—';
             document.getElementById('visitedCount').textContent = '—';
@@ -666,6 +728,111 @@
             msg('Đã áp dụng ma trận. S và G được tự động đặt thành ô trống.');
         }
 
+
+        // Vẽ cây tìm kiếm BFS theo các tầng. Mỗi nút chỉ xuất hiện một lần,
+        // đúng với nguyên tắc đánh dấu visited ngay khi đưa nút vào hàng đợi.
+        function renderBFSTree(treeData, pathKeys = new Set()) {
+            const svg = document.getElementById('bfsTree');
+            const empty = document.getElementById('treeEmpty');
+            svg.innerHTML = '';
+            svg.style.display = 'block';
+            empty.style.display = 'none';
+
+            if (!treeData || treeData.nodes.length === 0) {
+                svg.style.display = 'none';
+                empty.style.display = 'block';
+                empty.textContent = 'Không có dữ liệu để vẽ cây BFS.';
+                return;
+            }
+
+            const NS = 'http://www.w3.org/2000/svg';
+            const nodeGapX = 76;
+            const levelGapY = 92;
+            const marginX = 42;
+            const marginY = 38;
+            const nodes = treeData.nodes;
+            const children = new Map();
+            const byKey = new Map(nodes.map(n => [n.key, n]));
+
+            nodes.forEach(n => children.set(n.key, []));
+            nodes.forEach(n => {
+                if (n.parent && children.has(n.parent)) children.get(n.parent).push(n.key);
+            });
+
+            // Đặt vị trí theo thứ tự duyệt, chia đều các nút trong cùng một tầng.
+            const levels = [];
+            nodes.forEach(n => {
+                if (!levels[n.depth]) levels[n.depth] = [];
+                levels[n.depth].push(n);
+            });
+
+            const maxCount = Math.max(...levels.map(level => level.length));
+            const width = Math.max(620, maxCount * nodeGapX + marginX * 2);
+            const height = Math.max(180, levels.length * levelGapY + marginY * 2);
+            svg.setAttribute('width', width);
+            svg.setAttribute('height', height);
+            svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+            const positions = new Map();
+            levels.forEach((level, depth) => {
+                const usable = width - marginX * 2;
+                const step = level.length > 1 ? usable / (level.length - 1) : 0;
+                level.forEach((n, i) => {
+                    const x = level.length === 1 ? width / 2 : marginX + i * step;
+                    const y = marginY + depth * levelGapY;
+                    positions.set(n.key, {x, y});
+                });
+            });
+
+            // Vẽ cạnh trước để cạnh nằm phía sau các nút.
+            nodes.forEach(n => {
+                if (!n.parent || !positions.has(n.parent)) return;
+                const a = positions.get(n.parent);
+                const b = positions.get(n.key);
+                const line = document.createElementNS(NS, 'line');
+                line.setAttribute('x1', a.x);
+                line.setAttribute('y1', a.y + 17);
+                line.setAttribute('x2', b.x);
+                line.setAttribute('y2', b.y - 17);
+                line.setAttribute('class', 'tree-edge');
+                svg.appendChild(line);
+            });
+
+            // Nhãn tầng.
+            levels.forEach((level, depth) => {
+                const label = document.createElementNS(NS, 'text');
+                label.setAttribute('x', 8);
+                label.setAttribute('y', marginY + depth * levelGapY + 4);
+                label.setAttribute('class', 'tree-level-label');
+                label.textContent = `Tầng ${depth}`;
+                svg.appendChild(label);
+            });
+
+            nodes.forEach(n => {
+                const pos = positions.get(n.key);
+                const group = document.createElementNS(NS, 'g');
+                const circle = document.createElementNS(NS, 'circle');
+                const isGoal = n.key === treeData.goalKey;
+                const isPath = pathKeys.has(n.key);
+                circle.setAttribute('cx', pos.x);
+                circle.setAttribute('cy', pos.y);
+                circle.setAttribute('r', 17);
+                circle.setAttribute('class', 'tree-node' + (isGoal ? ' goal-node' : '') + (isPath ? ' path-node' : ''));
+                const title = document.createElementNS(NS, 'title');
+                title.textContent = `(${n.key.replace(',', ', ')}) · tầng ${n.depth}` +
+                    (n.parent ? ` · cha: (${n.parent.replace(',', ', ')})` : ' · nút gốc S');
+                circle.appendChild(title);
+                const text = document.createElementNS(NS, 'text');
+                text.setAttribute('x', pos.x);
+                text.setAttribute('y', pos.y);
+                text.setAttribute('class', 'tree-node-text');
+                text.textContent = n.key;
+                group.appendChild(circle);
+                group.appendChild(text);
+                svg.appendChild(group);
+            });
+        }
+
         function solve() {
             applyMatrixSilent();
 
@@ -683,6 +850,8 @@
             let head = 0;
             const visited = new Set([startKey]);
             const parent = new Map();
+            const depth = new Map([[startKey, 0]]);
+            const treeNodes = [{key: startKey, parent: null, depth: 0}];
             const dirs = [
                 [-1, 0], 
                 [1, 0],  
@@ -707,12 +876,16 @@
                     if (inBounds && maze[nr][nc] === 0 && !visited.has(nextKey)) {
                         visited.add(nextKey);
                         parent.set(nextKey, curKey);
+                        depth.set(nextKey, depth.get(curKey) + 1);
+                        treeNodes.push({key: nextKey, parent: curKey, depth: depth.get(nextKey)});
                         queue.push([nr, nc]);
                     }
                 }
             }
 
             visitedSet = visited;
+            bfsTreeData = {nodes: treeNodes, goalKey};
+            renderBFSTree(bfsTreeData);
 
             if (!visited.has(goalKey)) {
                 document.getElementById('distance').textContent = 'Không có';
@@ -733,6 +906,7 @@
             path.reverse();
 
             pathSet = new Set(path);
+            renderBFSTree(bfsTreeData, pathSet);
 
             document.getElementById('distance').textContent = path.length - 1;
             document.getElementById('visitedCount').textContent = visited.size;
